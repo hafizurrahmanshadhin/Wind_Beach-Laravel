@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Http\Controllers\Api\Auth;
+
+use App\Helpers\Helper;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\Auth\LoginRequest;
+use App\Http\Resources\Api\Auth\LoginResource;
+use App\Services\Api\Auth\LoginService;
+use Exception;
+use Illuminate\Http\JsonResponse;
+
+class LoginController extends Controller {
+    private LoginService $loginService;
+    private Helper $helper;
+
+    public function __construct(LoginService $loginService, Helper $helper) {
+        $this->loginService = $loginService;
+        $this->helper       = $helper;
+    }
+
+    /**
+     * Handle user login.
+     */
+    public function login(LoginRequest $request): JsonResponse {
+        try {
+            $credentials = $request->validated();
+
+            $result = $this->loginService->login($credentials);
+
+            return response()->json([
+                'status'     => true,
+                'message'    => 'User logged in successfully.',
+                'code'       => 200,
+                'token_type' => 'bearer',
+                'token'      => $result['token'],
+                'data'       => new LoginResource($result['user']),
+            ]);
+        } catch (Exception $e) {
+            $statusCode = $e->getMessage() === 'Unauthorized' ? 401 : 403;
+            return $this->helper->jsonResponse(false, $e->getMessage(), $statusCode, [
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+}
